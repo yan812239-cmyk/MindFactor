@@ -1,0 +1,68 @@
+# Qlib Alpha158 + LightGBM 回测配置
+# MindFactor 项目自动生成
+# 使用方法: python -m MindFactor.engine.qlib_backtest
+
+qlib_init:
+  provider_uri: "~/.qlib/qlib_data/cn_data"
+  region: "cn"
+
+# ── 数据处理器: Alpha158 因子 ──────────────────────────────────
+data_handler_config:
+  class: Alpha158
+  module_path: qlib.contrib.data.handler
+  kwargs:
+    start_time: "2022-01-01"
+    end_time: "2026-05-08"
+    fit_start_time: "2022-01-01"
+    fit_end_time: "2024-12-31"
+    instruments: "*"          # all.txt 中全部沪深主板
+    freq: "day"
+    learn_processors:
+      - class: DropnaLabel
+      - class: CSZScoreNorm    # 截面Z-score归一化
+    infer_processors:
+      - class: DropnaLabel
+      - class: CSZScoreNorm
+
+# ── 模型: LightGBM 回归 ────────────────────────────────────────
+model_config:
+  class: LGBModel
+  module_path: qlib.contrib.model.gbdt
+  kwargs:
+    loss: "mse"
+    num_boost_round: 200
+    early_stopping_rounds: 30
+    num_leaves: 31
+    learning_rate: 0.05
+    feature_fraction: 0.8
+    bagging_fraction: 0.8
+    seed: 42
+    num_threads: -1
+
+# ── 组合策略: TopK 调仓 ────────────────────────────────────────
+port_analysis_config:
+  strategy:
+    class: TopkDropoutStrategy
+    module_path: qlib.contrib.strategy.signal_strategy
+    kwargs:
+      topk: 50
+      n_drop: 5
+      method_sell: "bottom"
+      method_buy: "top"
+      hold_thresh: 1
+  backtest:
+    start_time: "2024-01-01"
+    end_time: "2026-05-08"
+    account: 100000
+    benchmark: "SH000300"
+    exchange_kwargs:
+      limit_threshold: 0.095
+      deal_price: "close"
+      open_cost: 0.0005
+      close_cost: 0.0015
+      min_cost: 5
+
+# ── 回测结果输出 ──────────────────────────────────────────────
+output:
+  report_dir: "MindFactor/data"
+  result_file: "backtest_result.json"
